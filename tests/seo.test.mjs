@@ -106,6 +106,7 @@ await check('vercel.json tiene CSP habilitado para Google Apps Script, HSTS y re
   const byKey = Object.fromEntries(globalRule.headers.map((h) => [h.key, h.value]));
 
   assert.ok(byKey['Strict-Transport-Security']?.includes('max-age=63072000'));
+  assert.ok(byKey['Content-Security-Policy']?.includes("worker-src 'self' blob:"));
   assert.ok(byKey['Content-Security-Policy']?.includes('https://script.google.com'));
   assert.ok(byKey['Content-Security-Policy']?.includes('https://script.googleusercontent.com'));
   assert.equal(byKey['X-Content-Type-Options'], 'nosniff');
