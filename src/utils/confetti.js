@@ -13,6 +13,7 @@ export function fireRoyalConfetti(options = {}) {
         colors: ROYAL_COLORS,
         scalar: 0.9,
         ticks: 160,
+        disableForReducedMotion: true,
         ...options,
       });
     })

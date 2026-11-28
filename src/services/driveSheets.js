@@ -114,6 +114,7 @@ export function submitRsvpToDrive(record, options) {
       attending,
       companions,
       companionNames,
+      companionNamesText: companionNames.join(', '),
       message: record.message || '',
       website: record.website || '',
     },
