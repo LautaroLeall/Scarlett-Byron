@@ -15,6 +15,7 @@ const SHEET_RSVP = "Confirmaciones";
 const SHEET_ATTENDING = "Solo Asisten";
 const SHEET_SONGS = "Musica";
 const TIMEZONE = "America/Santiago";
+const SCRIPT_VERSION = "2026-11-28-v3";
 const MAX_COMPANIONS = 2;
 const MAX_SONGS_PER_GUEST = 5;
 
@@ -164,9 +165,11 @@ function configureRsvpFormatting(rsvpSheet) {
   rsvpSheet.setColumnWidth(3, 110);
   rsvpSheet.setColumnWidth(4, 125);
   rsvpSheet.setColumnWidth(5, 130);
-  rsvpSheet.setColumnWidth(6, 280);
+  rsvpSheet.setColumnWidth(6, 320);
   rsvpSheet.setColumnWidth(7, 280);
   rsvpSheet.setColumnWidth(8, 120);
+  rsvpSheet.getRange("D2:E500").setHorizontalAlignment("center");
+  rsvpSheet.getRange("F2:G500").setWrap(true);
 
   // Desplegable Sí / No en columna Asiste
   const attendanceRange = rsvpSheet.getRange("C2:C500");
@@ -213,25 +216,27 @@ function writeSummaryRows(ss, summarySheet) {
     summarySheet.getRange(2, 1, lastRow - 1, 2).clearContent();
   }
   summarySheet
-    .getRange(2, 1, 4, 1)
+    .getRange(2, 1, 5, 1)
     .setValues([
-      ["Respuestas que SÍ asisten"],
-      ["Respuestas que NO asisten"],
+      ["Invitados titulares que SÍ asisten"],
+      ["Invitados que NO asisten"],
+      ["Total de acompañantes confirmados"],
       ["Total de personas confirmadas (titulares + acompañantes)"],
       ["Canciones sugeridas para la fiesta"],
     ]);
   summarySheet
-    .getRange(2, 2, 4, 1)
+    .getRange(2, 2, 5, 1)
     .setFormulas([
       [`=COUNTIF(${SHEET_RSVP}!C2:C${sep}"Sí")`],
       [`=COUNTIF(${SHEET_RSVP}!C2:C${sep}"No")`],
-      [`=SUM(${SHEET_RSVP}!E2:E)`],
+      [`=SUMIF(${SHEET_RSVP}!C2:C${sep}"Sí"${sep}${SHEET_RSVP}!D2:D)`],
+      [`=SUMIF(${SHEET_RSVP}!C2:C${sep}"Sí"${sep}${SHEET_RSVP}!E2:E)`],
       [`=COUNTA(${SHEET_SONGS}!C2:C)`],
     ]);
-  summarySheet.setColumnWidth(1, 380);
+  summarySheet.setColumnWidth(1, 390);
   summarySheet.setColumnWidth(2, 140);
   summarySheet
-    .getRange("B2:B5")
+    .getRange("B2:B6")
     .setFontWeight("bold")
     .setHorizontalAlignment("center");
 }
@@ -250,8 +255,10 @@ function writeAttendingView(ss, attendingSheet) {
   attendingSheet.setColumnWidth(2, 100);
   attendingSheet.setColumnWidth(3, 125);
   attendingSheet.setColumnWidth(4, 130);
-  attendingSheet.setColumnWidth(5, 280);
+  attendingSheet.setColumnWidth(5, 320);
   attendingSheet.setColumnWidth(6, 280);
+  attendingSheet.getRange("C2:D500").setHorizontalAlignment("center");
+  attendingSheet.getRange("E2:F500").setWrap(true);
 
   // Limpia posibles residuos previos y coloca la fórmula dinámica FILTER
   const lastRow = attendingSheet.getLastRow();
@@ -308,7 +315,11 @@ function ensureSheets(ss) {
   if (!summarySheet) {
     summarySheet = ss.insertSheet(SHEET_SUMMARY, 0);
     writeSummaryRows(ss, summarySheet);
-  } else if (schemaUpgraded) {
+  } else if (
+    schemaUpgraded ||
+    String(summarySheet.getRange("A4").getValue()).trim() !==
+      "Total de acompañantes confirmados"
+  ) {
     writeSummaryRows(ss, summarySheet);
   }
 
@@ -408,9 +419,12 @@ function doGet() {
     ok: true,
     service: "scarlett-byron-wedding-sheets",
     status: "ready",
+    scriptVersion: SCRIPT_VERSION,
+    maxCompanions: MAX_COMPANIONS,
     features: [
       "upsert-rsvp",
       "required-companion-names",
+      "max-2-companions",
       "verified-guest-songs",
       "auto-filters",
     ],
@@ -476,8 +490,12 @@ function doPost(e) {
 
       let companionNamesText = "";
       if (attending && companions > 0) {
+        const rawCompanionInput =
+          Array.isArray(data.companionNames) && data.companionNames.length > 0
+            ? data.companionNames
+            : data.companionNamesText || data.companionNames;
         const compCheck = parseCompanionNames(
-          data.companionNames,
+          rawCompanionInput,
           companions,
           guestName,
         );
@@ -514,6 +532,10 @@ function doPost(e) {
           ok: true,
           type: "rsvp",
           action: "updated",
+          version: SCRIPT_VERSION,
+          companions,
+          totalPeople,
+          companionNames: companionNamesText,
           savedAt: nowText,
         });
       }
@@ -533,6 +555,10 @@ function doPost(e) {
         ok: true,
         type: "rsvp",
         action: "created",
+        version: SCRIPT_VERSION,
+        companions,
+        totalPeople,
+        companionNames: companionNamesText,
         savedAt: nowText,
       });
     }
