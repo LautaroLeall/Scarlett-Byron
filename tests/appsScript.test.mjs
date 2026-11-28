@@ -79,6 +79,7 @@ function createMockSheet(name) {
       setFontColor: function () { return this; },
       setFontWeight: function () { return this; },
       setHorizontalAlignment: function () { return this; },
+      setWrap: function () { return this; },
       setDataValidation: function () { return this; },
     };
   }
@@ -155,18 +156,21 @@ function loadAppsScriptSandbox(locale = 'es_CL') {
   return { sandbox, sheets, ss, post };
 }
 
-test('Code.gs doGet responde listo con las 4 capacidades habilitadas', () => {
+test('Code.gs doGet responde listo con scriptVersion, maxCompanions=2 y las 5 capacidades habilitadas', () => {
   const { sandbox } = loadAppsScriptSandbox('es_CL');
   const res = JSON.parse(sandbox.doGet().text);
   assert.equal(res.ok, true);
   assert.equal(res.status, 'ready');
+  assert.equal(res.scriptVersion, '2026-11-28-v3');
+  assert.equal(res.maxCompanions, 2);
   assert.ok(res.features.includes('upsert-rsvp'));
   assert.ok(res.features.includes('required-companion-names'));
+  assert.ok(res.features.includes('max-2-companions'));
   assert.ok(res.features.includes('verified-guest-songs'));
   assert.ok(res.features.includes('auto-filters'));
 });
 
-test('Code.gs inicializarPlanilla crea 4 hojas con Nombres de Acompañantes y separador regional ; / ,', () => {
+test('Code.gs inicializarPlanilla crea 4 hojas con Nombres de Acompañantes, Total Acompañantes y separador ; / ,', () => {
   const chile = loadAppsScriptSandbox('es_CL');
   chile.sandbox.inicializarPlanilla();
 
@@ -181,12 +185,15 @@ test('Code.gs inicializarPlanilla crea 4 hojas con Nombres de Acompañantes y se
   assert.ok(!JSON.stringify(rsvp._rows).includes('Restricciones'));
   assert.ok(rsvp.getFilter());
   assert.equal(rsvp.getConditionalFormatRules().length, 2);
-  assert.ok(String(summary.getRange('B2').getValue()).includes(';'));
-  assert.equal(summary.getLastRow(), 5); // Encabezado + 4 métricas sin restricciones alimentarias
+  assert.equal(summary.getRange('A4').getValue(), 'Total de acompañantes confirmados');
+  assert.equal(summary.getRange('A5').getValue(), 'Total de personas confirmadas (titulares + acompañantes)');
+  assert.ok(String(summary.getRange('B4').getValue()).includes('SUMIF(Confirmaciones!C2:C;"Sí";Confirmaciones!D2:D)'));
+  assert.ok(String(summary.getRange('B5').getValue()).includes('SUMIF(Confirmaciones!C2:C;"Sí";Confirmaciones!E2:E)'));
+  assert.equal(summary.getLastRow(), 6); // Encabezado + 5 métricas (incluye Total acompañantes y Total personas)
 
   const us = loadAppsScriptSandbox('en_US');
   us.sandbox.inicializarPlanilla();
-  assert.ok(String(us.sheets.get('Resumen').getRange('B2').getValue()).includes(','));
+  assert.ok(String(us.sheets.get('Resumen').getRange('B4').getValue()).includes(','));
 });
 
 test('Code.gs doPost valida acompañantes obligatorios, actualiza sin duplicar y bloquea honeypot', () => {
@@ -244,26 +251,35 @@ test('Code.gs doPost valida acompañantes obligatorios, actualiza sin duplicar y
   });
   assert.equal(created.ok, true);
   assert.equal(created.action, 'created');
+  assert.equal(created.version, '2026-11-28-v3');
+  assert.equal(created.companions, 2);
+  assert.equal(created.totalPeople, 3);
+  assert.equal(created.companionNames, 'Martín González, Valentina Muñoz');
   const rsvpSheet = sheets.get('Confirmaciones');
   assert.equal(rsvpSheet.getLastRow(), 2);
+  assert.equal(rsvpSheet.getRange('D2').getValue(), 2); // Acompañantes
   assert.equal(rsvpSheet.getRange('E2').getValue(), 3); // 1 titular + 2 acompañantes
   assert.equal(rsvpSheet.getRange('F2').getValue(), 'Martín González, Valentina Muñoz');
   assert.equal(rsvpSheet.getRange('H2').getValue(), 'Nuevo');
 
-  // Reenvío del mismo invitado con tildes/mayúsculas distintas -> actualiza sin duplicar
+  // Reenvío del mismo invitado cambiando acompañante vía companionNamesText -> actualiza sin duplicar
   const updated = post({
     type: 'rsvp',
     guestName: 'CÁMILA   rojas',
     attending: true,
     companions: 1,
-    companionNames: ['Martín González'],
+    companionNamesText: 'Sofía Paredes',
     message: 'Confirmación actualizada',
   });
   assert.equal(updated.ok, true);
   assert.equal(updated.action, 'updated');
+  assert.equal(updated.companions, 1);
+  assert.equal(updated.totalPeople, 2);
+  assert.equal(updated.companionNames, 'Sofía Paredes');
   assert.equal(rsvpSheet.getLastRow(), 2); // Misma cantidad de filas, cero duplicados
+  assert.equal(rsvpSheet.getRange('D2').getValue(), 1);
   assert.equal(rsvpSheet.getRange('E2').getValue(), 2);
-  assert.equal(rsvpSheet.getRange('F2').getValue(), 'Martín González');
+  assert.equal(rsvpSheet.getRange('F2').getValue(), 'Sofía Paredes');
   assert.equal(rsvpSheet.getRange('H2').getValue(), 'Actualizado');
 });
 

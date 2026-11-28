@@ -375,6 +375,7 @@ test('driveSheets envía upsert RSVP con acompañantes, bloquea música anónima
   assert.equal(sentBody.previousGuestName, 'Maria Gomez');
   assert.equal(sentBody.companions, 2);
   assert.deepEqual(sentBody.companionNames, ['Pedro Soto', 'Lucía Díaz']);
+  assert.equal(sentBody.companionNamesText, 'Pedro Soto, Lucía Díaz');
   assert.equal('dietNotes' in sentBody, false);
 
   // Envío que intenta exceder el máximo de 2 acompañantes se acota a 2 antes de enviar

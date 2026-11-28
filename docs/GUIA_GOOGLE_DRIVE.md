@@ -8,8 +8,8 @@ Esta guía activa el guardado automático en Google Drive gratis, sin servidor e
 
 Al ejecutar `inicializarPlanilla` se configuran **4 pestañas** listas para usar desde PC o celular:
 
-1. **`Resumen`**: contadores en vivo (respuestas `Sí`, `No`, total de personas sumando acompañantes y canciones). Detecta automáticamente el separador regional (`;` en Chile/Argentina/España o `,` en EE. UU./México).
-2. **`Confirmaciones`**: lista maestra **sin duplicados** con **Nombres de Acompañantes** obligatorios cuando asisten con compañía, **filtro nativo activado** en encabezados (para filtrar `Sí` / `No` en 1 clic), desplegable `Sí` / `No`, colores automáticos (verde/rojo) y columna `Estado` (`Nuevo` / `Actualizado`). Si un invitado vuelve a confirmar con el mismo nombre y apellido (sin importar tildes ni mayúsculas), **actualiza su fila existente en vez de duplicarlo**.
+1. **`Resumen`**: contadores en vivo (titulares que dicen `Sí`, `No`, **total de acompañantes confirmados**, **total de personas sumando titulares + acompañantes** y canciones). Detecta automáticamente el separador regional (`;` en Chile/Argentina/España o `,` en EE. UU./México).
+2. **`Confirmaciones`**: lista maestra **sin duplicados** con **Nombres de Acompañantes** obligatorios (máximo 2 acompañantes, validado en formulario y en servidor), **filtro nativo activado** en encabezados (para filtrar `Sí` / `No` en 1 clic), desplegable `Sí` / `No`, colores automáticos (verde/rojo) y columna `Estado` (`Nuevo` / `Actualizado`). Si un invitado vuelve a confirmar con el mismo nombre y apellido (sin importar tildes ni mayúsculas), **actualiza su fila existente (incluyendo cantidad y nombres de acompañantes) en vez de duplicarlo**.
 3. **`Solo Asisten`**: vista automática filtrada en tiempo real (`FILTER`) únicamente con quienes confirmaron **`Sí`**, lista para compartir con el salón o el catering.
 4. **`Musica`**: playlist filtrable sin duplicados globales, tope de **5 canciones por invitado** y **cero anónimos** (el script verifica que el invitado exista primero en `Confirmaciones`).
 
@@ -34,7 +34,7 @@ Al ejecutar `inicializarPlanilla` se configuran **4 pestañas** listas para usar
 ## Paso 3 — Publicar o actualizar la Aplicación Web
 
 - **Primera vez:** **Implementar → Nueva implementación** → Tipo: **Aplicación web** → `Ejecutar como: Yo` → `Quién tiene acceso: Cualquier persona` → copiar la URL `https://script.google.com/macros/s/.../exec`.
-- **Cuando actualizas `Code.gs`:** **Implementar → Administrar implementaciones → ícono de lápiz (Editar) → Versión: Nueva versión → Implementar**. Así la URL `/exec` **no cambia** y no necesitas tocar `.env` ni Vercel.
+- **Cuando actualizas `Code.gs` (MUY IMPORTANTE):** solo guardar (`Ctrl + S`) **no** actualiza la URL publicada ni las columnas en vivo. Ve a **Implementar → Administrar implementaciones → ícono de lápiz (Editar) → Versión: Nueva versión → Implementar**. Así la **misma URL `/exec`** pasa a correr la versión nueva y no necesitas tocar `.env` ni Vercel. _(Si por error hiciste "Nueva implementación", copia la nueva URL `/exec` en Vercel → Settings → Environment Variables → `VITE_SHEETS_WEBHOOK_URL` y haz Redeploy.)_
 
 ---
 
@@ -45,18 +45,21 @@ Al ejecutar `inicializarPlanilla` se configuran **4 pestañas** listas para usar
 
 ---
 
-## Verificación rápida
+## Verificación rápida (confirma que tu URL `/exec` corre la versión nueva)
 
-Abre tu URL `https://script.google.com/macros/s/.../exec` en el navegador. Debe responder:
+Abre tu URL `https://script.google.com/macros/s/.../exec` en el navegador. Debe responder exactamente con `"scriptVersion": "2026-11-28-v3"` y `"maxCompanions": 2`:
 
 ```json
 {
   "ok": true,
   "service": "scarlett-byron-wedding-sheets",
   "status": "ready",
+  "scriptVersion": "2026-11-28-v3",
+  "maxCompanions": 2,
   "features": [
     "upsert-rsvp",
     "required-companion-names",
+    "max-2-companions",
     "verified-guest-songs",
     "auto-filters"
   ]
